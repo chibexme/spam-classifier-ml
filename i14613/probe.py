@@ -28,7 +28,7 @@ def req(host,path,timeout=25):
     return (code,len(bod),('LOC:'+loc) if loc else '',dt,bod)
 def main():
     host=sys.argv[1]
-    paths=[l.strip() for l in open('paths.txt') if l.strip()]
+    paths=[l.strip() for l in open('/tmp/paths.txt') if l.strip()]
     print('HOST',host,flush=True)
     for p in paths:
         r=req(host,p)
