@@ -1,0 +1,42 @@
+name: req14567d
+on:
+  workflow_dispatch:
+    inputs:
+      t:
+        description: target
+        required: true
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: go
+        env:
+          T: ${{ inputs.t }}
+        run: |
+          set +e
+          echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          sudo apt-get -qq update >/dev/null 2>&1 || true
+          sudo apt-get -qq install -y nmap netcat-openbsd curl >/dev/null 2>&1 || true
+          echo "=== pass2 ports connect+banner ==="
+          for P in 53 106 111 587 3306 8443 8880 7081 7050 4190; do
+            B=$(timeout 6 bash -c "exec 3<>/dev/tcp/$T/$P && head -c 120 <&3" 2>/dev/null | tr -d '\000' | tr '\r\n' '  ')
+            echo "P$P => ${B:-<no-banner>}"
+          done
+          echo "=== 3306 handshake throughput ==="
+          T0=$(date +%s%N); OK=0
+          for i in $(seq 1 300); do
+            R=$(timeout 4 bash -c "exec 3<>/dev/tcp/$T/3306 && head -c 2 <&3" 2>/dev/null | tr -d '\000')
+            case "$R" in b*) OK=$((OK+1));; esac
+          done
+          T1=$(date +%s%N); MS=$(( (T1-T0)/1000000 ))
+          echo "handshakes_ok=$OK/300 in ${MS}ms"
+          echo "=== PMA gate 8443 ==="
+          curl -sk -m 10 -o /dev/null -w "pma_root=%{http_code} loc=%{redirect_url}\n" "https://$T:8443/phpmyadmin/"
+          curl -sk -m 10 -o pma_readme -w "pma_readme=%{http_code} size=%{size_download}\n" "https://$T:8443/phpmyadmin/README"; head -3 pma_readme
+          curl -sk -m 10 -o lu -w "login_up=%{http_code} size=%{size_download}\n" "https://$T:8443/login_up.php"; grep -o "<title>[^<]*</title>" lu | head -1
+          curl -sk -m 10 -o gp -w "get_password=%{http_code} size=%{size_download}\n" "https://$T:8443/get_password.php"
+          echo "=== final port state ==="
+          nmap -sT -Pn -n -p 53,106,111,587,3306 "$T" 2>/dev/null | grep -E "^[0-9]+/tcp"
+          echo "EGRESS2=$(curl -s -m 10 https://ifconfig.me/ip)"
+          echo DONE
