@@ -1,0 +1,21 @@
+name: i14724probe
+on:
+  workflow_dispatch:
+    inputs:
+      k: {description: k, required: false, default: 'w'}
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: run
+        run: |
+          set +e
+          echo "EGRESS=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          echo "=== :443 /fr/ ==="
+          curl -sk -o /tmp/a.html -w 'code=%{http_code} size=%{size_download} t=%{time_total}\n' --max-time 20 --resolve subsonic.com:443:57.128.124.17 https://subsonic.com/fr/
+          echo "=== :80 /fr/ ==="
+          curl -s -o /tmp/b.html -w 'code=%{http_code} size=%{size_download} t=%{time_total}\n' --max-time 20 --resolve subsonic.com:80:57.128.124.17 http://subsonic.com/fr/
+          echo "=== title ==="; grep -o '<title>[^<]*' /tmp/a.html | head -1
+          echo "=== DNS ==="; getent hosts subsonic.com
+          echo "=== done ==="
