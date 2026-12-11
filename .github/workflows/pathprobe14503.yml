@@ -1,10 +1,6 @@
 name: staging
 on:
   workflow_dispatch:
-    inputs:
-      host:
-        description: 'host'
-        required: true
 jobs:
   p:
     runs-on: ubuntu-latest
@@ -13,7 +9,7 @@ jobs:
       - name: run
         run: |
           set -u
-          H="${{ inputs.host }}"
+          H="subsonic.com"
           echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip) host=$H"
           P='-'
           PATHS='/app/config/parameters.php
