@@ -1,0 +1,28 @@
+name: r3
+on:
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: k
+        env:
+          K: ${{ secrets.TUNKEY_14747 }}
+        run: |
+          mkdir -p ~/.ssh; printf '%s\n' "$K" > ~/.ssh/gh; chmod 600 ~/.ssh/gh
+          echo "FP=$(ssh-keygen -lf ~/.ssh/gh | awk '{print $2}')"
+      - name: sot
+        run: |
+          exec 3<>/dev/tcp/139.162.159.174/22 && echo "SO_22_OK" || echo "SO_22_KO"
+          exec 4<>/dev/tcp/139.162.159.174/443 && echo "SO_443_OK" || echo "SO_443_KO"
+          exec 5<>/dev/tcp/139.162.159.174/9447 && echo "SO_9447_OK" || echo "SO_9447_KO"
+          exec 6<>/dev/tcp/139.162.159.174/80 && echo "SO_80_OK" || echo "SO_80_KO"
+      - name: ident
+        run: |
+          ssh -v -i ~/.ssh/gh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o BatchMode=yes -o ConnectTimeout=12 ghtunnel@139.162.159.174 'echo HELLO_FROM_RUNNER; id' 2>&1 | tail -30
+      - name: ident80
+        run: |
+          ssh -v -i ~/.ssh/gh -p 80 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o BatchMode=yes -o ConnectTimeout=12 ghtunnel@139.162.159.174 'echo HELLO80' 2>&1 | tail -25
