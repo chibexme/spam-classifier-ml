@@ -1,0 +1,36 @@
+name: probe3
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: cap
+        run: |
+          set -x
+          echo "=== egress ==="
+          curl -s --max-time 10 https://ipinfo.io/json; echo
+          sudo apt-get -qq update >/dev/null 2>&1
+          sudo apt-get -qq install -y nmap >/dev/null 2>&1
+          echo "=== nmap shop ==="
+          nmap -Pn -n -sT -p 21,22,80,443,2121,3306,8443 57.128.124.17 | tail -20
+          echo "=== nmap plesk ==="
+          nmap -Pn -n -sT -p 21,22,25,53,143,993,3306,8443,8880 51.91.106.131 | tail -20
+          echo "=== session cookies POST/GET ==="
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36'
+          rm -f cj
+          curl -s -A "$UA" -c cj -b cj -o /tmp/l1 -D /tmp/h1 --max-time 20 -w 'login=%{http_code}\n' -X POST -d 'email=epernelle@subsonic.fr&password=Zz9!probe' https://subsonic.com/admin2026/index.php/login
+          grep -i '^location:' /tmp/h1 || true
+          curl -s -A "$UA" -c cj -b cj -o /tmp/acc -w 'account=%{http_code} size=%{size_download}\n' --max-time 20 https://subsonic.com/fr/mon-compte
+          grep -oiE '<title>[^<]*</title>' /tmp/acc | head -2
+          curl -s -A "$UA" -b cj -o /tmp/r1 -w 'search_post=%{http_code} size=%{size_download}\n' --max-time 25 --data-urlencode "s=chaise" "https://subsonic.com/fr/recherche"
+          echo "=== end egress ==="
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe3
+          path: |
+            /tmp/h1
+            /tmp/l1
+            /tmp/acc
