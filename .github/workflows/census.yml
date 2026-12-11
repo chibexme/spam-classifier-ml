@@ -1,0 +1,31 @@
+name: modcensus
+on:
+  workflow_dispatch:
+    inputs:
+      list:
+        description: module names file encoded
+        required: true
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: run
+        run: |
+          set -u
+          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          echo "${{ inputs.list }}" | base64 -d > mods.txt || exit 1
+          wc -l mods.txt
+          echo "=== PROD ==="
+          while read -r m; do
+            [ -z "$m" ] && continue
+            R=$(curl -sk -m 12 -o /dev/null -w "%{http_code}/%{size_download}" "https://subsonic.com/modules/$m/README.md" 2>/dev/null)
+            L=$(curl -sk -m 12 -o /dev/null -w "%{http_code}/%{size_download}" "https://subsonic.com/modules/$m/logo.png" 2>/dev/null)
+            C=$(curl -sk -m 12 -o /dev/null -w "%{http_code}/%{size_download}" "https://subsonic.com/modules/$m/config.xml" 2>/dev/null)
+            echo "$m README=$R LOGO=$L CONFIG=$C"
+            sleep 1
+          done < mods.txt
+          echo "=== CONTROL ==="
+          for u in /modules/psgdpr/README.md /modules/zzzznotamod/README.md /fr/; do
+            echo "$u $(curl -sk -m 12 -o /dev/null -w "%{http_code} %{size_download}" https://subsonic.com$u)"
+          done
