@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'sql|mod'
+        description: 'recon|sql|mod|ssrf'
         required: true
 jobs:
   p:
@@ -14,9 +14,9 @@ jobs:
       - name: run
         run: |
           curl -s --max-time 10 https://ifconfig.me/ip; echo
-          python3 i14516/a.py "${{ inputs.mode }}"
+          python3 i14516/b.py "${{ inputs.mode }}" 2>&1 | tee /tmp/out-${{ inputs.mode }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: inject-${{ inputs.mode }}
-          path: /tmp/nonexistent-ok
+          path: /tmp/out-${{ inputs.mode }}.txt
