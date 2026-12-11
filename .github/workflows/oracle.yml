@@ -1,0 +1,13 @@
+name: oracle
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          python3 i14506/oracle.py 2>&1 | tee /tmp/out.txt
