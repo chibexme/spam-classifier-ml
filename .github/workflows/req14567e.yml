@@ -1,0 +1,39 @@
+name: req14567e
+on:
+  workflow_dispatch:
+    inputs:
+      t:
+        required: true
+        description: target
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: go
+        env:
+          T: ${{ inputs.t }}
+        run: |
+          set +e
+          echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          sudo apt-get -qq update >/dev/null 2>&1 || true
+          sudo apt-get -qq install -y curl dnsutils netcat-openbsd rpcbind >/dev/null 2>&1 || true
+          echo "=== 443/8443 host routing (fresh IP) ==="
+          for H in subsonic.fr www.subsonic.fr subsonic.com iconicchairs.com group-nobilis.com; do
+            R=$(curl -sk -m 10 -o body -w "%{http_code} %{size_download} %{redirect_url}" --resolve "$H:443:$T" "https://$H/")
+            TI=$(grep -o "<title>[^<]*</title>" body | head -1)
+            echo "443 $H => $R $TI"
+            R2=$(curl -sk -m 10 -o body2 -w "%{http_code} %{size_download} %{redirect_url}" --resolve "$H:8443:$T" "https://$H:8443/")
+            echo "8443 $H => $R2"
+          done
+          echo "=== DNS 53 over TCP fresh IP ==="
+          dig +time=4 +tries=1 @$T version.bind chaos txt +tcp 2>&1 | grep -E "status|VERSION|timed|connection" | head -3
+          dig +time=4 +tries=1 @$T subsonic.fr AXFR +tcp 2>&1 | grep -E "status|XFR|timed|Transfer|connection" | head -3
+          echo "=== rpcbind 111 ==="
+          rpcinfo -T tcp $T 2>&1 | head -8
+          echo "=== 7050/7081 http ==="
+          curl -s -m 8 -o /dev/null -w "7050=%{http_code}\n" "http://$T:7050/"
+          curl -s -m 8 -o /dev/null -w "7081http=%{http_code}\n" "http://$T:7081/"
+          curl -sk -m 8 -o /dev/null -w "7081https=%{http_code}\n" "https://$T:7081/"
+          echo "EGRESS2=$(curl -s -m 10 https://ifconfig.me/ip)"
+          echo DONE
