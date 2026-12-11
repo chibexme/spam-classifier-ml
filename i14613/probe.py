@@ -34,7 +34,7 @@ def main():
         r=req(host,p)
         if len(r)==5:
             code,ln,extra,dt,bod=r
-            prev=bod[:160].decode('utf-8','replace').replace('\n',' ').replace('\r',' ')
+            prev=bod[:160].replace('\n',' ').replace('\r',' ')
             print('R %-4s %-8s %-60s %.2fs | %s'%(code,ln,extra,dt,prev),flush=True)
         else:
             code,ln,extra,dt=r
