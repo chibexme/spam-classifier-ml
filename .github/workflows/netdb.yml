@@ -9,6 +9,18 @@ on:
         description: scan or brute or svc
         required: false
         default: scan
+      u:
+        description: user
+        required: false
+        default: root
+      p:
+        description: pass
+        required: false
+        default: x
+      port:
+        description: port
+        required: false
+        default: '3306'
 jobs:
   p:
     runs-on: ubuntu-latest
@@ -80,7 +92,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: netdb-${{ inputs.target }}-${{ inputs.mode }}-${{ github.run_id }}
+          name: netdb-art-${{ github.run_id }}
           path: |
             scan.txt
             svc-*.txt
