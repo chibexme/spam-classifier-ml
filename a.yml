@@ -1,0 +1,22 @@
+name: inject
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'recon|sql|mod|ssrf'
+        required: true
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          python3 i14516/b.py "${{ inputs.mode }}" 2>&1 | tee /tmp/out-${{ inputs.mode }}.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inject-${{ inputs.mode }}
+          path: /tmp/out-${{ inputs.mode }}.txt
