@@ -1,0 +1,27 @@
+name: i14688multi
+on:
+  workflow_dispatch:
+    inputs:
+      k:
+        description: k
+        required: false
+        default: w
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: run
+        run: |
+          echo START
+          B=https://subsonic.com
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          ip=$(getent hosts subsonic.com | awk '{print $1}')
+          echo "DNS=$ip"
+          echo "=== /fr/ bare ===";     curl -sk --max-time 25 -A "$UA" -o /dev/null -w '%{http_code} %{size_download} %{remote_ip}\n' "$B/fr/" || echo "fail=$?"
+          echo "=== /fr/?x=1 ===";      curl -sk --max-time 25 -A "$UA" -o /dev/null -w '%{http_code} %{size_download}\n' "$B/fr/?x=1" || echo "fail=$?"
+          echo "=== resolve ===";       curl -sk --max-time 25 --resolve subsonic.com:443:$ip -A "$UA" -o /dev/null -w '%{http_code} %{size_download}\n' "$B/fr/" || echo "fail=$?"
+          echo "=== ip literal ===";    curl -sk --max-time 25 -A "$UA" -H "Host: subsonic.com" -o /dev/null -w '%{http_code} %{size_download}\n' "https://$ip/fr/" || echo "fail=$?"
+          echo "=== port80 ===";        curl -s --max-time 25 -A "$UA" -o /dev/null -w '%{http_code} %{size_download}\n' "http://subsonic.com/fr/" || echo "fail=$?"
+          echo "=== traceroute-ish nc ==="; timeout 8 bash -c "echo > /dev/tcp/$ip/443" && echo tcp443ok || echo tcp443fail
+          echo DONE
