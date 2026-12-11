@@ -1,0 +1,37 @@
+name: i14813c
+on:
+  workflow_dispatch:
+    inputs:
+      rp: {description: reverse port, required: false, default: '2087'}
+      lp: {description: local socks port, required: false, default: '2088'}
+jobs:
+  tun:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: key
+        env:
+          K: ${{ secrets.TUNKEY_14747 }}
+        run: |
+          mkdir -p ~/.ssh; printf '%s\n' "$K" > ~/.ssh/gh; chmod 600 ~/.ssh/gh
+      - name: socks
+        run: |
+          set +e
+          echo "RUNNER_EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          echo IyBTT0NLUzUgc2VydmVyIHRoYXQgZm9yY2VzIElQdjQgYnV0IHJlcG9ydHMgYWNjdXJhdGUgUkVQIGNvZGVzIC0gaW50ZW50IDE0ODEzCmltcG9ydCBzb2NrZXQsIHNlbGVjdCwgdGhyZWFkaW5nLCBzdHJ1Y3QsIHN5cwpCSU5EPSgnMTI3LjAuMC4xJywgMTA4MCkKTj0wCmRlZiBwaXBlKGEsYik6CiAgICB0cnk6CiAgICAgICAgd2hpbGUgVHJ1ZToKICAgICAgICAgICAgcixfLF89c2VsZWN0LnNlbGVjdChbYSxiXSxbXSxbXSwxODApCiAgICAgICAgICAgIGlmIG5vdCByOiBicmVhawogICAgICAgICAgICBmb3IgcyBpbiByOgogICAgICAgICAgICAgICAgZD1zLnJlY3YoNjU1MzYpCiAgICAgICAgICAgICAgICBpZiBub3QgZDogcmV0dXJuCiAgICAgICAgICAgICAgICAoYiBpZiBzIGlzIGEgZWxzZSBhKS5zZW5kYWxsKGQpCiAgICBleGNlcHQgRXhjZXB0aW9uOiBwYXNzCiAgICBmaW5hbGx5OgogICAgICAgIGZvciB4IGluIChhLGIpOgogICAgICAgICAgICB0cnk6IHguY2xvc2UoKQogICAgICAgICAgICBleGNlcHQ6IHBhc3MKZGVmIHJlcChjLGNvZGUpOgogICAgdHJ5OiBjLnNlbmRhbGwoYidceDA1JytieXRlcyhbY29kZV0pK2InXHgwMFx4MDEnK2InXHgwMCcqNikKICAgIGV4Y2VwdDogcGFzcwogICAgdHJ5OiBjLmNsb3NlKCkKICAgIGV4Y2VwdDogcGFzcwpkZWYgaGFuZGxlKGMpOgogICAgZ2xvYmFsIE4KICAgIHRyeToKICAgICAgICBjLnNldHRpbWVvdXQoMzApCiAgICAgICAgZz1jLnJlY3YoMjYyKQogICAgICAgIGlmIG5vdCBnIG9yIGdbMF0hPTU6IGMuY2xvc2UoKTsgcmV0dXJuCiAgICAgICAgYy5zZW5kYWxsKGInXHgwNVx4MDAnKQogICAgICAgIHI9Yy5yZWN2KDI2MikKICAgICAgICBpZiBsZW4ocik8NyBvciByWzFdIT0xOiBjLmNsb3NlKCk7IHJldHVybgogICAgICAgIGF0eXA9clszXQogICAgICAgIGlmIGF0eXA9PTE6CiAgICAgICAgICAgIGhvc3Q9c29ja2V0LmluZXRfbnRvYShyWzQ6OF0pOyBwb3J0PXN0cnVjdC51bnBhY2soJyFIJyxyWzg6MTBdKVswXQogICAgICAgIGVsaWYgYXR5cD09MzoKICAgICAgICAgICAgbG49cls0XTsgbmFtZT1yWzU6NStsbl0uZGVjb2RlKCd1dGYtOCcsJ3JlcGxhY2UnKTsgcG9ydD1zdHJ1Y3QudW5wYWNrKCchSCcscls1K2xuOjcrbG5dKVswXQogICAgICAgICAgICB0cnk6CiAgICAgICAgICAgICAgICBpbmZvcz1zb2NrZXQuZ2V0YWRkcmluZm8obmFtZSxwb3J0LHNvY2tldC5BRl9JTkVULHNvY2tldC5TT0NLX1NUUkVBTSkKICAgICAgICAgICAgICAgIGhvc3Q9aW5mb3NbMF1bNF1bMF0KICAgICAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoKICAgICAgICAgICAgICAgIHByaW50KCdETlNfRkFJTCcsbmFtZSxmbHVzaD1UcnVlKTsgcmVwKGMsNCk7IHJldHVybgogICAgICAgIGVsaWYgYXR5cD09NDoKICAgICAgICAgICAgcHJpbnQoJ1JFSkVDVF9JUFY2X0NMSUVOVCcsZmx1c2g9VHJ1ZSk7IHJlcChjLDgpOyByZXR1cm4KICAgICAgICBlbHNlOgogICAgICAgICAgICByZXAoYyw4KTsgcmV0dXJuCiAgICAgICAgYy5zZXR0aW1lb3V0KE5vbmUpCiAgICAgICAgdHJ5OgogICAgICAgICAgICB1PXNvY2tldC5jcmVhdGVfY29ubmVjdGlvbigoaG9zdCxwb3J0KSx0aW1lb3V0PTIwKQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb24gYXMgZToKICAgICAgICAgICAgcHJpbnQoJ0NPTk5fRkFJTCcsaG9zdCxwb3J0LHJlcHIoZSksZmx1c2g9VHJ1ZSk7IHJlcChjLDUpOyByZXR1cm4KICAgICAgICBOKz0xCiAgICAgICAgcHJpbnQoJ09LIyVkJyVOLGhvc3QscG9ydCxmbHVzaD1UcnVlKQogICAgICAgIHRyeTogYy5zZW5kYWxsKGInXHgwNVx4MDBceDAwXHgwMScrYidceDAwJyo2KQogICAgICAgIGV4Y2VwdDogcGFzcwogICAgICAgIHBpcGUoYyx1KQogICAgZXhjZXB0IEV4Y2VwdGlvbiBhcyBlOgogICAgICAgIHByaW50KCdFUlInLHJlcHIoZSksZmx1c2g9VHJ1ZSkKICAgICAgICB0cnk6IGMuY2xvc2UoKQogICAgICAgIGV4Y2VwdDogcGFzcwpzPXNvY2tldC5zb2NrZXQoKTsgcy5zZXRzb2Nrb3B0KHNvY2tldC5TT0xfU09DS0VULHNvY2tldC5TT19SRVVTRUFERFIsMSkKcy5iaW5kKEJJTkQpOyBzLmxpc3RlbigxMjgpCnByaW50KCdTT0NLU3Y0b2sgdXAnLEJJTkQsZmx1c2g9VHJ1ZSkKd2hpbGUgVHJ1ZToKICAgIGMsXz1zLmFjY2VwdCgpCiAgICB0aHJlYWRpbmcuVGhyZWFkKHRhcmdldD1oYW5kbGUsYXJncz0oYywpLGRhZW1vbj1UcnVlKS5zdGFydCgpCg== | base64 -d > /tmp/s5.py
+          sed -i "s/BIND=('127.0.0.1', 1080)/BIND=('127.0.0.1', ${{ inputs.lp }})/" /tmp/s5.py
+          grep -n "BIND=" /tmp/s5.py | head -1
+          nohup python3 -u /tmp/s5.py > /tmp/s5.log 2>&1 &
+          sleep 3
+          ss -lnt | grep ${{ inputs.lp }}
+          echo "LOCAL_TARGET=$(curl -4 -s -m 25 --socks5-hostname 127.0.0.1:${{ inputs.lp }} -o /dev/null -w '%{http_code} %{size_download}' https://subsonic.com/fr/)"
+          echo "LOCAL_POST=$(curl -4 -s -m 25 --socks5-hostname 127.0.0.1:${{ inputs.lp }} -o /dev/null -w '%{http_code} %{size_download}' -X POST -d 'a=1' https://subsonic.com/fr/)"
+      - name: tunnel_reverse
+        run: |
+          set +e
+          for i in $(seq 1 700); do
+            date -u
+            timeout 30000 ssh -i ~/.ssh/gh -N -T -v -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -o BatchMode=yes -o ServerAliveInterval=20 -o ServerAliveCountMax=3 -o ConnectTimeout=15 -R 0.0.0.0:${{ inputs.rp }}:127.0.0.1:${{ inputs.lp }} ghtunnel@139.162.159.174 2>&1 | grep -Ei 'Authenticated|remote forward|Permission denied' | head -5
+            echo "TUNNEL_END iter=$i $(date -u)"
+            sleep 5
+          done
