@@ -93,7 +93,7 @@ def probe(n,ports,user):
     out={}
     lock=threading.Lock()
     def W(p):
-        res=[one(str(p),user,"probe_%d_%d"%(p,i),p) for i in range(n)]
+        res=[one(str(p),user,"probe_%s_%d"%(p,i),p) for i in range(n)]
         with lock: out[p]=res
     ths=[threading.Thread(target=W,args=(p,)) for p in ports]
     t0=time.time()
