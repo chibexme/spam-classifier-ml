@@ -1,0 +1,40 @@
+name: staging
+on:
+  workflow_dispatch:
+    inputs:
+      host:
+        description: 'host'
+        required: true
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: run
+        run: |
+          set -u
+          H="${{ inputs.host }}"
+          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip) host=$H"
+          : > /tmp/out.txt
+          while IFS= read -r P; do
+            [ -z "$P" ] && continue
+            tmp=$(mktemp)
+            code=$(curl -sk -m 20 -o "$tmp" -w '%{http_code}' \
+              -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36' \
+              "https://$H$P" 2>/dev/null)
+            sz=$(wc -c < "$tmp")
+            ct=$(file -b "$tmp" 2>/dev/null | cut -c1-40)
+            echo "R|$code|$sz|$P|$ct" >> /tmp/out.txt
+            echo "---BEGIN $P ($code $sz)---" >> /tmp/out.txt
+            head -c 2000 "$tmp" | tr -d '\000' >> /tmp/out.txt
+            echo "" >> /tmp/out.txt
+            echo "---END $P---" >> /tmp/out.txt
+            rm -f "$tmp"
+            sleep 1
+          done < paths.txt
+          echo "=== done egress=$(curl -s --max-time 10 https://ifconfig.me/ip)" >> /tmp/out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-${{ inputs.host }}
+          path: /tmp/out.txt
