@@ -1,0 +1,65 @@
+name: cacheprobe14583c
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: run
+        run: |
+          set -u
+          H="subsonic.com"
+          echo "egress=$(curl -s --max-time 12 https://ifconfig.me/ip)"
+          UA='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36'
+          cat > /tmp/paths.txt <<'PL'
+          /var/cache/prod/appParameters.php
+          /var/cache/prod/kernel.txt
+          /var/cache/prod/appParameters.txt
+          /var/cache/prod/foo
+          /var/cache/prod/foo.txt
+          /var/logs/prod.log
+          /var/logs/foo.txt
+          /app/config/foo.txt
+          /app/config/config.yml
+          /app/config/services.yml
+          /install/
+          /install/index.php
+          /translations/
+          /img/tmp/
+          /upload/
+          /files/
+          /admin2026/autoupgrade/
+          /admin2026/autoupgrade/backup/
+          /admin2026/autoupgrade/tmp/
+          /config/xml/default_country_modules_list.xml
+          /config/settings.inc.php
+          /config/settings.dist.php
+          /.env.dist
+          /var/cache/prod/appParameters.php.bak
+          /var/cache/dev/
+          /var/cache/prod/App_KernelProdContainer.xml
+          /var/cache/prod/App_KernelProdContainer.php
+          /var/cache/prod/srcApp_KernelProdContainer.xml
+          PL
+          : > /tmp/out.txt
+          while IFS= read -r P; do
+            [ -z "$P" ] && continue
+            P=$(echo "$P" | sed -e 's/^ *//')
+            tmp=$(mktemp); hd=$(mktemp)
+            code=$(curl -sk -m 25 --path-as-is -o "$tmp" -D "$hd" -w '%{http_code}' -H "User-Agent: $UA" "https://$H$P") || code=ERR
+            sz=$(wc -c < "$tmp" 2>/dev/null || echo 0)
+            srv=$(grep -i '^server:' "$hd" | tr -d '\r' | cut -c10-40)
+            echo "R|$code|$sz|$P|$srv" >> /tmp/out.txt
+            rm -f "$tmp" "$hd"
+            sleep 4
+          done < /tmp/paths.txt
+          echo "=== done egress=$(curl -s --max-time 10 https://ifconfig.me/ip)" >> /tmp/out.txt
+          cat /tmp/out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cache14583c
+          path: /tmp/out.txt
