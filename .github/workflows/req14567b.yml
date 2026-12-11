@@ -14,7 +14,7 @@ jobs:
         env:
           T: ${{ inputs.t }}
         run: |
-          set -u
+          set +e
           echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
           sudo apt-get -qq update >/dev/null 2>&1 || true
           sudo apt-get -qq install -y default-mysql-client >/dev/null 2>&1 || true
