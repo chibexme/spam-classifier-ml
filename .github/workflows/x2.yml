@@ -1,0 +1,13 @@
+name: extprobe2
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          python3 extprobe2.py 2>&1 | tee /tmp/out.txt
