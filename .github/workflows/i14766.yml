@@ -14,12 +14,19 @@ jobs:
         run: |
           mkdir -p ~/.ssh; printf '%s\n' "$K" > ~/.ssh/gh; chmod 600 ~/.ssh/gh
           echo "TUNKEY_FP=$(ssh-keygen -lf ~/.ssh/gh | awk '{print $2}')"
-      - name: boot
+      - name: prep
         run: |
+          set +e
           echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          which python3 || echo NO_PYTHON3
+          python3 -V 2>&1
+          (sudo apt-get update -qq && sudo apt-get install -y -qq python3-minimal) >/tmp/apt.log 2>&1
+          echo "APT_RC=$?"; tail -3 /tmp/apt.log
+          python3 -V 2>&1
           nohup python3 -u "$GITHUB_WORKSPACE/s5.py" >/tmp/s5.log 2>&1 &
-          sleep 3; ss -lnt | grep 1080; cat /tmp/s5.log
+          sleep 4; ss -lnt | grep 1080; cat /tmp/s5.log 2>/dev/null
           echo "S5_EXIT=$(curl -s -m 20 --socks5-hostname 127.0.0.1:1080 https://ifconfig.me/ip)"
+          true
       - name: tunnel
         run: |
           set +e
