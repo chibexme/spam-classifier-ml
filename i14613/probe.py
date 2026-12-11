@@ -1,5 +1,5 @@
 import socket, ssl, time, sys
-IP='57.128.124.17'
+IP='subsonic.com'
 CTX=ssl.create_default_context(); CTX.check_hostname=False; CTX.verify_mode=ssl.CERT_NONE
 UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
 def req(host,path,timeout=25):
