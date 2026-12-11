@@ -18,7 +18,7 @@ def req(label, path, method='GET', data=None, hdrs=None, show_body=0):
         code=e.code; txt=e.read().decode('utf-8','replace'); hd=e.headers
     except Exception as e:
         txt='EXC:%s'%e; hd=None
-    print('### %s code=%s len=%d loc=%s'%(label,code,len(txt),(hd.get('Location') if hd else '')[:140]))
+    loc=(hd.get('Location') if hd else None); print('### %s code=%s len=%d loc=%s'%(label,code,len(txt),(loc or '')[:140]))
     if hd:
         for k in ('Set-Cookie','Content-Type','X-Powered-By'):
             v=hd.get(k)
