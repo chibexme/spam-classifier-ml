@@ -1,0 +1,24 @@
+name: i14688audit
+on:
+  workflow_dispatch:
+    inputs:
+      k:
+        description: k
+        required: false
+        default: w
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: run
+        run: |
+          echo START
+          B=https://subsonic.com
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          for u in /fr/ /robots.txt /sitemap.xml; do
+            echo "--- $u"
+            curl -sk --max-time 30 -A "$UA" -o /tmp/b -D /tmp/h -w '%{http_code} %{size_download} %{content_type}\n' "$B$u"
+            head -c 200 /tmp/b; echo
+          done
+          echo DONE
