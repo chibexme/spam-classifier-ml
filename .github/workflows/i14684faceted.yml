@@ -1,11 +1,11 @@
 name: i14684faceted
-on:
+'on':
   workflow_dispatch:
     inputs:
-      k: {description: k, required: false, default: 'w'}
+      k: {descripti'on': k, required: false, default: 'w'}
 jobs:
   p:
-    runs-on: ubuntu-latest
+    runs-'on': ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: run
