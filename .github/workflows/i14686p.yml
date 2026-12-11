@@ -1,4 +1,4 @@
-name: i14686q
+name: i14686r
 on:
   workflow_dispatch:
     inputs:
@@ -6,25 +6,27 @@ on:
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - name: run
         run: |
           set -u
           echo "EGRESS=$(curl -s --max-time 10 https://ifconfig.me/ip)"
           sudo apt-get -qq update >/dev/null 2>&1
-          sudo apt-get -qq install -y nmap default-mysql-client >/dev/null 2>&1
+          sudo apt-get -qq install -y nmap >/dev/null 2>&1
           T=57.128.124.17
-          for ROUND in 1 2; do
-            echo "########## ROUND $ROUND ##########"
-            for P in 3306 3307 33060; do
-              echo "=== port $P round $ROUND ==="
-              timeout 20 nmap -sT -Pn -n -sV --version-all --script=banner,mysql-info -p $P "$T" 2>&1 | grep -E "^[0-9]+/tcp|Version|Product|banner|mysql|\|" | head -12
-              echo "--- mysql client $P ---"
-              timeout 15 mysql --no-defaults -h "$T" -P $P -u root --connect-timeout=10 --ssl-mode=DISABLED -e "select version()" 2>&1 | head -3
-            done
-            [ $ROUND = 1 ] && sleep 60
+          echo "### FULL TCP SCAN 1-65535 (banner-oriented) ###"
+          timeout 900 nmap -sT -Pn -n -T4 --min-rate 3000 --max-retries 1 -p- --open -oG scan.gnmap "$T" 2>&1 | tail -5
+          echo "--- open ports ---"
+          grep -oE "[0-9]+/open" scan.gnmap | sed 's#/open##' | sort -n | tr '\n' ' '; echo ""
+          PORTS=$(grep -oE "[0-9]+/open" scan.gnmap | sed 's#/open##' | sort -n | tr '\n' ',' | sed 's/,$//')
+          echo "PORTS=$PORTS"
+          [ -z "$PORTS" ] && { echo NOOPEN; exit 0; }
+          echo "### SERVICE VERSION / BANNERS ###"
+          timeout 600 nmap -sT -Pn -n -sV --version-all -p "$PORTS" "$T" -oN svc.txt 2>&1 | grep -E "^[0-9]+/tcp" 
+          echo "### raw banners ###"
+          for P in $(echo $PORTS | tr ',' ' '); do
+            echo "--- $P ---"
+            timeout 6 nc -nv -w 4 "$T" "$P" </dev/null 2>&1 | head -c 200 | tr -d "\000" | tr "\r\n" "  "; echo ""
           done
-          echo "=== control: 22 and 2121 ==="
-          timeout 10 nc -nv -w 5 $T 22 </dev/null 2>&1 | head -c 120; echo ""
           echo DONE
