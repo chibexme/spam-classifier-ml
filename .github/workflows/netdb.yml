@@ -3,80 +3,86 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: 'target host'
+        description: target
         required: true
+      mode:
+        description: scan or brute or svc
+        required: false
+        default: scan
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 40
     steps:
       - name: run
         run: |
           set -u
           T="${{ inputs.target }}"
-          H=$T
-          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip) target=$T"
-          sudo apt-get -qq update >/dev/null 2>&1
-          sudo apt-get -qq install -y nmap netcat-openbsd >/dev/null 2>&1
-          nmap --version | head -1
-          nmap -sT -Pn -n -T4 --min-rate 1500 --max-retries 1 -p- -oN /tmp/scan.txt "$T" || true
-          grep -E '^[0-9]+/' /tmp/scan.txt || true
-          OPEN=$(grep -E '^[0-9]+/tcp *open' /tmp/scan.txt | cut -d/ -f1 | tr '\n' ' ')
-          echo "OPEN=$OPEN"
-          : > /tmp/banner.txt
-          for P in $OPEN; do
-            echo "===PORT $P ===" >> /tmp/banner.txt
-            timeout 8 nc -nv -w 5 "$T" "$P" </dev/null 2>&1 | head -c 300 | tr -d '\000' | tr '\r\n' '  ' >> /tmp/banner.txt
-            echo "" >> /tmp/banner.txt
-          done
-          for P in $OPEN; do
-            case $P in
-              80|8080|8880|8888|8443|7080|7081|9090|3000|10000|5985|9200|2375|5000|8000|8081)
-                echo "--- http $P ---" >> /tmp/banner.txt
-                curl -sk -m 8 -o /tmp/hp -w "http %{http_code} %{size_download} %{content_type}\n" "http://$T:$P/" >> /tmp/banner.txt 2>&1 || true
-                head -c 200 /tmp/hp 2>/dev/null | tr -d '\000\r\n' >> /tmp/banner.txt; echo "" >> /tmp/banner.txt
-                curl -sk -m 8 -o /tmp/hs -w "https %{http_code} %{size_download}\n" "https://$T:$P/" >> /tmp/banner.txt 2>&1 || true
-                head -c 200 /tmp/hs 2>/dev/null | tr -d '\000\r\n' >> /tmp/banner.txt; echo "" >> /tmp/banner.txt
-                ;;
-            esac
-          done
-          export H="$T"
-          python3 - <<'PY' >> /tmp/banner.txt 2>&1 || true
-import socket,os,struct
-h=os.environ['H']
-for p in (3306,3307,33060):
-    try:
-        s=socket.create_connection((h,p),timeout=6)
-        s.settimeout(6)
-        try: d=s.recv(256)
-        except Exception as e: d=b''
-        print("MYSQL %d banner_hex=%s ascii=%s"%(p,d.hex()[:200],''.join(chr(c) if 32<=c<127 else '.' for c in d[:80])))
-        # send minimal handshake reply with root/anys
-        try:
-            s.sendall(b'\x85\xa2\x03\x00\x00\x00\x00\xff\xff\xff\x00root\x00')
-        except Exception: pass
-        try:
-            r=s.recv(256); print("MYSQL %d afterauth=%s"%(p,''.join(chr(c) if 32<=c<127 else '.' for c in r[:160])))
-        except Exception as e: print("MYSQL %d afterauth_err=%s"%(p,e))
-        s.close()
-    except Exception as e:
-        print("MYSQL %d conn_err=%s"%(p,e))
-for p,probe in ((6379,b'PING\r\n'),(11211,b'stats\r\n'),(27017,b''),(9200,b'GET / HTTP/1.0\r\n\r\n'),(2375,b'GET /version HTTP/1.0\r\n\r\n')):
-    try:
-        s=socket.create_connection((h,p),timeout=6); s.settimeout(6)
-        if probe: s.sendall(probe)
-        try: r=s.recv(400)
-        except Exception: r=b''
-        print("SVC %d resp=%s"%(p,''.join(chr(c) if 32<=c<127 else '.' for c in r[:200])))
-        s.close()
-    except Exception as e:
-        print("SVC %d err=%s"%(p,e))
-PY
-          echo "=== done egress=$(curl -s --max-time 10 https://ifconfig.me/ip)" >> /tmp/banner.txt
+          M="${{ inputs.mode }}"
+          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip) target=$T mode=$M"
+          if [ "$M" = "scan" ]; then
+            sudo apt-get -qq update >/dev/null 2>&1
+            sudo apt-get -qq install -y nmap default-mysql-client netcat-openbsd >/dev/null 2>&1
+            echo "nmap=$(nmap --version | head -1)"
+            nmap -sT -Pn -n -T4 --min-rate 2000 --max-retries 1 -p- -oN scan.txt "$T" || true
+            grep -E "^[0-9]+/tcp" scan.txt || true
+            OPEN=$(grep -E "^[0-9]+/tcp +open" scan.txt | cut -d/ -f1 | tr "\n" " ")
+            echo "OPEN=$OPEN"
+            for P in $OPEN; do
+              echo "=== nmap -sV $P ==="
+              nmap -sT -Pn -n -sV --version-light --script=banner,mysql-info -p "$P" -oN svc-$P.txt "$T" 2>/dev/null | grep -E "^[0-9]+/tcp|banner|Version|Product|mysql|Service Info" | head -12
+              echo "=== banner $P ==="
+              timeout 8 nc -nv -w 5 "$T" "$P" </dev/null 2>&1 | head -c 200 | tr -d "\000" | tr "\r\n" "  "
+              echo ""
+              case $P in
+                3306|3307|33060)
+                  echo "=== mysql client $P ==="
+                  mysql --no-defaults -h "$T" -P "$P" -u root --connect-timeout=8 --ssl-mode=DISABLED -e "select 1" 2>&1 | head -3
+                  mysql --no-defaults -h "$T" -P "$P" -u psaadm --connect-timeout=8 --ssl-mode=DISABLED -e "select 1" 2>&1 | head -3
+                  ;;
+              esac
+              case $P in
+                80|8080|8880|8888|8443|7080|7081|9090|3000|10000|5985|9200|2375|5000|8000|8081|2121|12345)
+                  echo "=== http $P ==="
+                  curl -sk -m 8 -o hp-${P} -w "http %{http_code} %{size_download} %{content_type}" "http://$T:$P/" 2>&1 | head -1
+                  echo ""
+                  head -c 160 hp-${P} 2>/dev/null | tr -d "\000\r\n"; echo ""
+                  curl -sk -m 8 -o hs-${P} -w "https %{http_code} %{size_download}" "https://$T:$P/" 2>&1 | head -1
+                  echo ""
+                  head -c 160 hs-${P} 2>/dev/null | tr -d "\000\r\n"; echo ""
+                  ;;
+              esac
+            done
+            echo "=== done egress=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          fi
+          if [ "$M" = "brute" ]; then
+            sudo apt-get -qq update >/dev/null 2>&1
+            sudo apt-get -qq install -y default-mysql-client >/dev/null 2>&1
+            U="${{ inputs.u }}"; P="${{ inputs.p }}"; PORT="${{ inputs.port }}"
+            echo "TRY mysql $U / $P port $PORT from $(curl -s -m 10 https://ifconfig.me/ip)"
+            mysql --no-defaults -h "$T" -P "$PORT" -u "$U" -p"$P" --connect-timeout=8 --ssl-mode=DISABLED -e "select version(),current_user(),database()" 2>&1 | head -4
+          fi
+          if [ "$M" = "svc" ]; then
+            sudo apt-get -qq install -y netcat-openbsd >/dev/null 2>&1
+            P="${{ inputs.port }}"
+            echo "=== svc $T:$P from $(curl -s -m 10 https://ifconfig.me/ip)"
+            printf "PING\r\n" | timeout 8 nc -nv -w 5 "$T" "$P" 2>&1 | head -c 300
+            echo ""
+            printf "stats\r\n" | timeout 8 nc -nv -w 5 "$T" "$P" 2>&1 | head -c 600
+            echo ""
+            printf "INFO\r\n" | timeout 8 nc -nv -w 5 "$T" "$P" 2>&1 | head -c 600
+            echo ""
+            curl -sk -m 8 "http://$T:$P/version" | head -c 300
+            echo ""
+            curl -sk -m 8 "http://$T:$P/" | head -c 300
+            echo ""
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: netdb-${{ inputs.target }}
+          name: netdb-${{ inputs.target }}-${{ inputs.mode }}-${{ github.run_id }}
           path: |
-            /tmp/scan.txt
-            /tmp/banner.txt
+            scan.txt
+            svc-*.txt
+            hp-*
+            hs-*
