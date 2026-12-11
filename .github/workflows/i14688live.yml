@@ -1,0 +1,32 @@
+name: i14688live
+on:
+  workflow_dispatch:
+    inputs:
+      k:
+        description: k
+        required: false
+        default: w
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: run
+        run: |
+          echo START
+          B=https://subsonic.com
+          UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+          ip=$(getent hosts subsonic.com | awk '{print $1}')
+          echo "DNS=$ip"
+          for u in /fr/ /robots.txt; do
+            echo "--- $u"
+            curl -sk --max-time 30 --resolve subsonic.com:443:$ip -A "$UA" -o /dev/null -w '%{http_code} %{size_download}\n' "$B$u" || true
+          done
+          echo "=== 2 productcomments CommentGrade ==="
+          curl -sk --max-time 30 --resolve subsonic.com:443:$ip -A "$UA" -w '\nHTTP=%{http_code} LEN=%{size_download}\n' "$B/fr/module/productcomments/CommentGrade?id_products[]=880&id_products[]=1"
+          echo "=== 3 ps_emailsubscription newsletter oracle ==="
+          for e in epernelle@subsonic.fr contact@subsonic.com; do
+            echo "-- $e"
+            curl -sk --max-time 30 --resolve subsonic.com:443:$ip -A "$UA" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data "email=$e&action=0&submitNewsletter=1&blockHookName=displayFooter" -w '\nHTTP=%{http_code}\n' "$B/fr/module/ps_emailsubscription/subscription"
+          done
+          echo DONE
