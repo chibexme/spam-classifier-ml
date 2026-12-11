@@ -1,0 +1,45 @@
+name: modaudit38
+on:
+  workflow_dispatch:
+jobs:
+  m:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: probe
+        run: |
+          set -u
+          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          B=https://subsonic.com
+          g(){ # label method url [body]
+            local lb="$1" me="$2" u="$3" bo="${4:-}"
+            if [ "$me" = "GET" ]; then
+              code=$(curl -sk -m 20 -o /tmp/b -D /tmp/h -w '%{http_code}' "$u")
+            else
+              code=$(curl -sk -m 20 -o /tmp/b -D /tmp/h -w '%{http_code}' -X "$me" -H 'Content-Type: application/json' --data "$bo" "$u")
+            fi
+            echo "##### $lb code=$code len=$(stat -c%s /tmp/b)"
+            grep -i '^content-type\|^location\|^www-authenticate' /tmp/h | tr -d '\r'
+            head -c 1800 /tmp/b | tr -d '\000'
+            echo; echo
+          }
+          g BASE GET "$B/fr/"
+          g ACC_HEALTH GET "$B/index.php?fc=module&module=ps_accounts&controller=apiV2ShopHealthCheck&shop_id=1"
+          g ACC_HEALTH_POST POST "$B/index.php?fc=module&module=ps_accounts&controller=apiV2ShopHealthCheck" '{"shop_id":1}'
+          g ACC_HEALTH_AUTOHEAL GET "$B/module/ps_accounts/apiV2ShopHealthCheck?shop_id=1&autoheal=1"
+          g ACC_HEALTH_AUTHZ GET "$B/index.php?fc=module&module=ps_accounts&controller=apiV2ShopHealthCheck&shop_id=1" 
+          g ACC_PROOF GET "$B/index.php?fc=module&module=ps_accounts&controller=apiV2ShopProof&shop_id=1"
+          g ACC_OAUTH_ADMIN GET "$B/index.php?controller=AdminOAuth2PsAccounts"
+          g ACC_AJAX_ADMIN GET "$B/index.php?controller=AdminAjaxPsAccounts"
+          g EVB_HEALTH GET "$B/index.php?fc=module&module=ps_eventbus&controller=apiHealthCheck"
+          g EVB_HEALTH_JOB GET "$B/index.php?fc=module&module=ps_eventbus&controller=apiHealthCheck&job_id=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+          g EVB_SHOPCONTENT GET "$B/index.php?fc=module&module=ps_eventbus&controller=apiShopContent&shop_content=customers&job_id=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee&limit=5"
+          g EVB_SHOPCONTENT_NOJOB GET "$B/index.php?fc=module&module=ps_eventbus&controller=apiShopContent&shop_content=customers"
+          g BW_ACTION GET "$B/index.php?fc=module&module=blockwishlist&controller=action&action=getUrlByIdWishlist&params%5BidWishList%5D=1"
+          g BW_VIEW GET "$B/index.php?fc=module&module=blockwishlist&controller=view&id_wishlist=1"
+          g BW_VIEW_TOK GET "$B/index.php?fc=module&module=blockwishlist&controller=view&token=ABCDEF0123456789"
+          g AU_AJAX GET "$B/modules/autoupgrade/ajax-upgradetab.php?action=list"
+          g AU_AJAX2 GET "$B/modules/autoupgrade/ajax-upgradetab.php"
+          g DAC_ROUTE GET "$B/admin2026/ps_distributionapiclient/top-contributors"
+          g MBO_CHECK GET "$B/modules/ps_mbo/upgrade/upgrade-5.3.5.php"
+          echo "=== end ==="
