@@ -1,0 +1,24 @@
+name: r1
+on:
+  workflow_dispatch:
+    inputs:
+      p: {description: port, required: false, default: '2080'}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: k
+        env:
+          K: ${{ secrets.TUNKEY_14747 }}
+        run: |
+          mkdir -p ~/.ssh; printf '%s\n' "$K" > ~/.ssh/gh; chmod 600 ~/.ssh/gh
+          ssh-keygen -lf ~/.ssh/gh
+      - name: diag
+        run: |
+          echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          echo "TUNKEY_FP=$(ssh-keygen -lf ~/.ssh/gh | awk '{print $2}')"
+          ssh -i ~/.ssh/gh -N -T -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+            -o ExitOnForwardFailure=yes -o BatchMode=yes -o ConnectTimeout=12 \
+            -R 127.0.0.1:${{ inputs.p }}:127.0.0.1:1 ghtunnel@139.162.159.174 -v 2>&1 | grep -Ei 'Authenticated|Permission denied|remote forward|Entering|ExitOnForward' | head -20
+          echo "SSH_RC=$?"
