@@ -1,0 +1,40 @@
+name: modcensus2
+on:
+  workflow_dispatch:
+    inputs:
+      list:
+        description: b64 names
+        required: true
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: run
+        run: |
+          set -u
+          echo "egress=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          echo "${{ inputs.list }}" | base64 -d > mods.txt
+          wc -l < mods.txt
+          get() { # url -> "code size"
+            local i c
+            for i in 1 2 3 4; do
+              c=$(curl -sk -m 15 -o /tmp/body -w "%{http_code}" "$1" 2>/dev/null)
+              if [ "$c" = "429" ]; then sleep 20; continue; fi
+              echo "$c $(stat -c%s /tmp/body 2>/dev/null||echo 0) $(md5sum /tmp/body 2>/dev/null|cut -c1-8)"
+              return 0
+            done
+            echo "429 0 RATELIMIT"
+          }
+          for m in $(cat mods.txt); do
+            echo "$m LOGO=$(get https://subsonic.com/modules/$m/logo.png) README=$(get https://subsonic.com/modules/$m/README.md)"
+            sleep 2
+          done
+          echo "=== CONTROL ==="
+          for m in zzzznotamod notarealmod99 qxzvbnmwpl psgdpr; do
+            echo "CTRL $m LOGO=$(get https://subsonic.com/modules/$m/logo.png) README=$(get https://subsonic.com/modules/$m/README.md)"
+          done
+          echo "=== FIXED ==="
+          for u in /modules/psgdpr/logo.png /fr/ /modules/psgdpr/CHANGELOG.md /modules/psgdpr/composer.json; do
+            echo "FIX $u $(get https://subsonic.com$u)"
+          done
