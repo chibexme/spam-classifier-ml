@@ -12,17 +12,19 @@ jobs:
         run: |
           set +e
           echo "EGRESS=$(curl -s --max-time 10 https://ifconfig.me/ip)"
-          python3 - <<'PY'
-import socket, struct, time
-T='57.128.124.17'
-def probe(port, timeout=12):
-    t0=time.time()
-    try:
-        s=socket.create_connection((T,port),timeout); s.settimeout(timeout)
-        d=s.recv(200); s.close()
-        return (port,'OPEN',d[:120],round(time.time()-t0,2))
-    except Exception as e:
-        return (port,type(e).__name__,str(e)[:60],round(time.time()-t0,2))
-for p in (3306,3307,33060,22,2121,21,8080,3300,13306):
-    print(probe(p), flush=True)
-PY
+          cat > /tmp/p.py <<'PY'
+          import socket, struct, time
+          T='57.128.124.17'
+          def probe(port, timeout=12):
+              t0=time.time()
+              try:
+                  s=socket.create_connection((T,port),timeout); s.settimeout(timeout)
+                  d=s.recv(200); s.close()
+                  return (port,'OPEN',d[:120],round(time.time()-t0,2))
+              except Exception as e:
+                  return (port,type(e).__name__,str(e)[:60],round(time.time()-t0,2))
+          for p in (3306,3307,33060,22,2121,21,8080,3300,13306):
+              print(probe(p), flush=True)
+          PY
+          sed -i 's/^          //' /tmp/p.py
+          python3 /tmp/p.py
