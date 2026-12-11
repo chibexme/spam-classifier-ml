@@ -1,0 +1,24 @@
+name: probe
+on:
+  workflow_dispatch:
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: info
+        run: |
+          echo "--- egress ip ---"
+          curl -s --max-time 10 https://ifconfig.me/ip; echo
+          curl -s --max-time 10 https://ipinfo.io/json || true
+          echo "--- qual subsonic ---"
+          curl -s -o /tmp/home.html -D /tmp/h.html --max-time 25 -w 'code=%{http_code} size=%{size_download} ip=%{remote_ip} time=%{time_total}\n' 'https://subsonic.com/fr/' || echo QUALFAIL
+          grep -oiE '<title>[^<]*</title>' /tmp/home.html | head -3 || true
+          grep -iE '^(server|cf-ray|x-powered-by):' /tmp/h.html || true
+          echo "--- POST login ---"
+          curl -s -o /tmp/l.html -D /tmp/lh.html --max-time 25 -w 'code=%{http_code} size=%{size_download}\n' -X POST -d 'email=x@y.z&password=x' 'https://subsonic.com/admin2026/index.php/login' || echo POSTFAIL
+          head -6 /tmp/lh.html
+          echo "--- api ---"
+          curl -s -o /dev/null --max-time 20 -w 'api=%{http_code}\n' 'https://subsonic.com/api/'
+          echo "--- ports ---"
+          for p in 22 21 3306 8443; do timeout 6 bash -c "cat < /dev/null > /dev/tcp/57.128.124.17/$p" 2>/dev/null && echo "port $p OPEN" || echo "port $p closed"; done
