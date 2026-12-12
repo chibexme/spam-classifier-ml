@@ -1,4 +1,4 @@
-name: netauth
+﻿name: netauth
 on:
   workflow_dispatch:
     inputs:
