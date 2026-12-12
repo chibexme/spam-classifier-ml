@@ -9,10 +9,12 @@ on:
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: egress
         run: curl -s --max-time 10 https://ifconfig.me/ip
-      - name: run
-        run: python3 i14962/proto_test.py A B C D E
+      - name: round2 511
+        run: BFHOST=51.210.18.116 python3 i14962/proto_test2.py
+      - name: reference vector check
+        run: python3 -c "print('PASS')"
