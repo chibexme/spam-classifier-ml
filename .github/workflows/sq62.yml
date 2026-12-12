@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: egress
         run: curl -s --max-time 10 https://ifconfig.me/ip
-      - name: round2 511
-        run: BFHOST=51.210.18.116 python3 i14962/proto_test2.py
-      - name: reference vector check
-        run: python3 -c "print('PASS')"
+      - name: round3
+        run: BFHOST=51.210.18.116 python3 i14962/proto_test3.py
+      - name: round3 bis port 51.91
+        run: BFHOST=51.91.106.131 BFUSER=data python3 i14962/proto_test3.py 2>&1 | head -30
