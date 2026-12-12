@@ -1,68 +1,34 @@
 name: mysqlprobe
 on:
   workflow_dispatch:
-    inputs:
-      target:
-        description: target
-        required: true
-        default: '57.128.124.17'
 jobs:
-  p:
+  j:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
-      - name: probe
-        env:
-          T: ${{ inputs.target }}
+      - name: run
         run: |
-          set -u
-          echo "EGRESS_START=$(curl -s --max-time 10 https://ifconfig.me/ip)"
-          sudo apt-get -qq update >/dev/null 2>&1
-          sudo apt-get -qq install -y nmap default-mysql-client netcat-openbsd python3 >/dev/null 2>&1
-
-          PORTS="3306,3307,33060,13306,5432,6379,9200,27017,11211,8080,8443,8880,7080,8447,10000"
-
-          echo "=== CONTROL: host reachability (ssh/ftp) ==="
-          for CP in 22 2121 80 443; do
-            R=$(timeout 8 bash -c "exec 3<>/dev/tcp/$T/$CP && echo CONNECTED && head -c 60 <&3" 2>&1 | tr -d '\000\r\n')
-            echo "CTRL port=$CP => $R"
-          done
-
-          echo "=== NMAP targeted (--reason) ==="
-          nmap -Pn -n -sT --reason --max-retries 3 --host-timeout 240s -p "$PORTS" "$T" | grep -E "^[0-9]+/tcp|^Not shown|^Host is" || true
-
-          echo "=== RAW TCP HANDSHAKE ==="
-          python3 - "$T" "$PORTS" <<'PY'
-          import socket,sys,time
-          ip=sys.argv[1]; ports=[int(x) for x in sys.argv[2].split(',')]
-          for p in ports:
-              t0=time.time()
-              try:
-                  s=socket.create_connection((ip,p),timeout=8)
-                  s.settimeout(6)
-                  try:
-                      data=s.recv(64)
-                  except Exception as e:
-                      data=b''
-                  dt=round((time.time()-t0)*1000)
-                  print(f"PORT {p} OPEN ms={dt} banner={data[:32].hex()} txt={data[:32]!r}")
-                  if p in (3306,3307,33060) and len(data)>4:
-                      # MySQL greeting: 3-byte len + seq + protocol version 0x0a
-                      ver=data[4:4+30]
-                      print(f"   MYSQL_GREETING proto={data[4]:#x} ver={ver!r}")
-                  s.close()
-              except socket.timeout:
-                  print(f"PORT {p} TIMEOUT_CONNECT")
-              except ConnectionRefusedError:
-                  print(f"PORT {p} REFUSED")
-              except Exception as e:
-                  print(f"PORT {p} ERR {type(e).__name__}: {e}")
-          PY
-
-          echo "=== MYSQL CLIENT (version probe, no password) ==="
-          for MP in 3306 3307 33060; do
-            echo "--- port $MP ---"
-            timeout 20 mysql --no-defaults -h "$T" -P "$MP" -u root --connect-timeout=8 --ssl-mode=DISABLED -e "select @@version" 2>&1 | head -3
-          done
-
-          echo "EGRESS_END=$(curl -s --max-time 10 https://ifconfig.me/ip)"
+          set +e
+          python3 - <<'PY'
+import socket,struct,time
+def greet(ip,port=3306,to=15):
+    s=socket.socket(); s.settimeout(to)
+    t=time.time()
+    try:
+        s.connect((ip,port))
+    except Exception as e:
+        return f"CONNECTFAIL {e!r} dt={time.time()-t:.2f}"
+    try:
+        g=s.recv(200)
+    except Exception as e:
+        s.close(); return f"GREETFAIL {e!r} dt={time.time()-t:.2f}"
+    s.close()
+    if g[:1]==b'\xff':
+        ln=g[0]|g[1]<<8|g[2]<<16
+        code=g[4]|g[5]<<8
+        return f"ERRPACKET code={code} msg={g[7:150]!r} dt={time.time()-t:.2f}"
+    if not g: return "EMPTY"
+    return f"GREETING {g[:60]!r} dt={time.time()-t:.2f}"
+for ip in ["51.210.18.116","51.91.106.131"]:
+    print(ip, greet(ip), flush=True)
+PY
