@@ -1,0 +1,32 @@
+name: mysqlprobe
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: run
+        run: |
+          set +e
+          python3 - <<'PY'
+import socket,struct,time
+def greet(ip,port=3306,to=15):
+    s=socket.socket(); s.settimeout(to)
+    t=time.time()
+    try:
+        s.connect((ip,port))
+    except Exception as e:
+        return f"CONNECTFAIL {e!r} dt={time.time()-t:.2f}"
+    try:
+        g=s.recv(200)
+    except Exception as e:
+        s.close(); return f"GREETFAIL {e!r} dt={time.time()-t:.2f}"
+    s.close()
+    if g[:1]==b'\xff':
+        ln=g[0]|g[1]<<8|g[2]<<16
+        code=g[4]|g[5]<<8
+        return f"ERRPACKET code={code} msg={g[7:150]!r} dt={time.time()-t:.2f}"
+    if not g: return "EMPTY"
+    return f"GREETING {g[:60]!r} dt={time.time()-t:.2f}"
+for ip in ["51.210.18.116","51.91.106.131"]:
+    print(ip, greet(ip), flush=True)
+PY
